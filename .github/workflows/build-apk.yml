@@ -13,14 +13,13 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: ''
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -28,53 +27,52 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Extract HOKM project
+      - name: Extract project
         run: |
           mkdir -p project
           unzip -q HOKM_ANDROID_READY.zip -d project
 
-      - name: Find project directory
-        id: project
-        run: |
-          PACKAGE_FILE=$(find project -name package.json -not -path '*/node_modules/*' | head -n 1)
-          if [ -z "$PACKAGE_FILE" ]; then
-            echo "package.json not found in ZIP"
-            exit 1
-          fi
-          PROJECT_DIR=$(dirname "$PACKAGE_FILE")
-          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Project directory: $PROJECT_DIR"
-
-      - name: Fix esbuild version
-        working-directory: ${{ steps.project.outputs.dir }}
-        run: npm install --save-dev esbuild@^0.28.2 --legacy-peer-deps
-
       - name: Install dependencies
-        working-directory: ${{ steps.project.outputs.dir }}
+        working-directory: project
         run: npm install --legacy-peer-deps
 
-      - name: Build web application
-        working-directory: ${{ steps.project.outputs.dir }}
+      - name: Fix Capacitor configuration
+        working-directory: project
+        run: |
+          rm -f capacitor.config.ts
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.reza.hokm",
+            "appName": "HOKM",
+            "webDir": "dist",
+            "android": {
+              "allowMixedContent": false
+            }
+          }
+          EOF
+
+      - name: Build web app
+        working-directory: project
         run: npm run build
 
-      - name: Setup Android project
-        working-directory: ${{ steps.project.outputs.dir }}
-        run: |
-          if [ ! -d android ]; then
-            npx cap add android
-          fi
-          npx cap sync android
+      - name: Add Android
+        working-directory: project
+        run: npx cap add android
 
-      - name: Build Android APK
-        working-directory: ${{ steps.project.outputs.dir }}/android
+      - name: Sync Android
+        working-directory: project
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: project/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload HOKM 2 APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: HOKM-2-APK
-          path: ${{ steps.project.outputs.dir }}/android/app/build/outputs/apk/debug/app-debug.apk
+          path: project/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
