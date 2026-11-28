@@ -1,0 +1,56 @@
+
+name: Build HOKM APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'HOKM_ANDROID_READY.zip'
+      - '.github/workflows/build-apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Extract project
+        run: |
+          unzip HOKM_ANDROID_READY.zip -d project
+
+      - name: Install dependencies
+        working-directory: project
+        run: npm install
+
+      - name: Build game
+        working-directory: project
+        run: npm run build
+
+      - name: Prepare Android
+        working-directory: project
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Build APK
+        working-directory: project/android
+        run: chmod +x gradlew && ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HOKM-APK
+          path: project/android/app/build/outputs/apk/debug/app-debug.apk
