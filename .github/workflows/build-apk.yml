@@ -33,15 +33,15 @@ jobs:
           unzip -q HOKM_ANDROID_READY.zip -d project
 
       - name: Install dependencies
-        working-directory: project
+        working-directory: project/hokm-project
         run: npm install --legacy-peer-deps
 
-      - name: Install Android platform
-        working-directory: project
-        run: npm install @capacitor/android@^7.4.3 --save --legacy-peer-deps
+      - name: Install Capacitor
+        working-directory: project/hokm-project
+        run: npm install @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7 --save --legacy-peer-deps
 
-      - name: Fix Capacitor configuration
-        working-directory: project
+      - name: Configure Capacitor
+        working-directory: project/hokm-project
         run: |
           rm -f capacitor.config.ts
           cat > capacitor.config.json <<'EOF'
@@ -56,19 +56,19 @@ jobs:
           EOF
 
       - name: Build web app
-        working-directory: project
+        working-directory: project/hokm-project
         run: npm run build
 
       - name: Add Android
-        working-directory: project
+        working-directory: project/hokm-project
         run: npx cap add android
 
       - name: Sync Android
-        working-directory: project
+        working-directory: project/hokm-project
         run: npx cap sync android
 
       - name: Build APK
-        working-directory: project/android
+        working-directory: project/hokm-project/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
@@ -77,6 +77,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: HOKM-APK
-          path: project/android/app/build/outputs/apk/debug/app-debug.apk
+          path: project/hokm-project/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
